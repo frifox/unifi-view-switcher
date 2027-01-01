@@ -1,7 +1,6 @@
 # UniFi API notes
 
-Collected 2026-12-31 from the home console (10.0.0.1): **Protect 7.4.119**, **Network 11.1.69**.
-The church console was not checked and may run other versions.
+Collected 2026-12-31 from the UniFi console: **Protect 7.4.119**, **Network 11.1.69**.
 
 | File | Contents |
 |---|---|
