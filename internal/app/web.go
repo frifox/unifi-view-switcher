@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -39,6 +40,11 @@ type web struct {
 	viewerAt     time.Time
 	viewerSource *protect.Client // the console viewerList came from
 
+	viewMu     sync.Mutex
+	viewList   []liveViewInfo
+	viewAt     time.Time
+	viewSource *protect.Client // the console viewList came from
+
 	snapMu sync.Mutex
 	snaps  map[string]snapshot
 }
@@ -64,6 +70,7 @@ func (m *Manager) Handler() http.Handler {
 		"GET /api/cameras":               w.cameras,
 		"GET /api/cameras/{id}/snapshot": w.snapshot,
 		"GET /api/viewers":               w.viewers,
+		"GET /api/liveviews":             w.liveViews,
 		"POST /api/test":                 w.test,
 		"GET /api/secrets":               w.getSecrets,
 		"PUT /api/secrets":               w.putSecrets,
@@ -274,6 +281,72 @@ func (w *web) cameras(rw http.ResponseWriter, r *http.Request) {
 		out = append(out, map[string]any{"id": c.ID, "name": c.Name, "state": c.State, "types": c.Flags.SmartDetectTypes})
 	}
 	reply(rw, out)
+}
+
+// liveViewInfo describes one live view on the console, whoever made it.
+type liveViewInfo struct {
+	ID      string   `json:"id"`
+	Name    string   `json:"name"`
+	Owner   string   `json:"owner,omitempty"`
+	OwnerID string   `json:"ownerId"`
+	Cameras []string `json:"cameras"` // IDs, in slot order
+	Viewers []string `json:"viewers"` // names of the viewers showing it
+}
+
+func listLiveViews(ctx context.Context, client *protect.Client) ([]liveViewInfo, error) {
+	views, err := client.LiveViews(ctx)
+	if err != nil {
+		return nil, err
+	}
+	viewers, err := client.Viewers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	// Owner names are a nicety: the list is still useful without them.
+	names := map[string]string{}
+	if users, err := client.Users(ctx); err == nil {
+		for _, u := range users {
+			names[u.ID] = u.Name
+		}
+	}
+	out := []liveViewInfo{}
+	for _, v := range views {
+		info := liveViewInfo{ID: v.ID, Name: v.Name, Owner: names[v.Owner], OwnerID: v.Owner, Cameras: []string{}, Viewers: []string{}}
+		for _, s := range v.Slots {
+			for _, c := range s.Cameras {
+				if !slices.Contains(info.Cameras, c) {
+					info.Cameras = append(info.Cameras, c)
+				}
+			}
+		}
+		for _, x := range viewers {
+			if x.LiveView != nil && *x.LiveView == v.ID {
+				info.Viewers = append(info.Viewers, x.Name)
+			}
+		}
+		out = append(out, info)
+	}
+	return out, nil
+}
+
+// liveViews is cached, to spare the console's small request limit.
+func (w *web) liveViews(rw http.ResponseWriter, r *http.Request) {
+	client := w.m.current.Load().client
+	w.viewMu.Lock()
+	defer w.viewMu.Unlock()
+	if w.viewSource != client || time.Since(w.viewAt) > 30*time.Second {
+		ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+		defer cancel()
+		list, err := listLiveViews(ctx, client)
+		switch {
+		case err == nil:
+			w.viewList, w.viewAt, w.viewSource = list, time.Now(), client
+		case w.viewSource != client: // nothing older to fall back on
+			fail(rw, http.StatusBadGateway, err)
+			return
+		}
+	}
+	reply(rw, w.viewList)
 }
 
 func (w *web) snapshot(rw http.ResponseWriter, r *http.Request) {

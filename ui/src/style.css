@@ -88,3 +88,6 @@ dialog.wide { width: min(900px, 94vw); }
 .kebab svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
 .menu { position: fixed; inset: auto; margin: 0; padding: 4px; min-width: 140px; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / .35); }
 .menu button { display: block; width: 100%; text-align: left; border-color: transparent; }
+.views-cameras { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.views-cameras .cam + .cam { margin-top: 0; }
+.rules tr.foreign td { opacity: .45; }

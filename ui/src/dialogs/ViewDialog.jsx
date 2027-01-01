@@ -14,6 +14,7 @@ export default function ViewDialog({ index, base, onClose }) {
 
   const store = () => save((c) => {
     const view = { name: name.trim(), cameras: picked };
+    if (picked.length < 2) throw new Error('Pick two or more cameras: a single camera needs no view');
     c.target = targetsOf(c);
     if (index == null && c.target.some((x) => x.name === view.name)) throw new Error('That name is taken');
     if (index == null) c.target.push(view); else c.target[index] = view;

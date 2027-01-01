@@ -84,6 +84,8 @@ func (c *console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case path == "cameras":
 		out = []protect.Camera{{ID: "c1", Name: "Yard"}, {ID: "c2", Name: "Gate"}}
+	case path == "users":
+		out = []protect.User{{ID: "u1", Name: "someone"}}
 	case path == "viewers":
 		out = []protect.Viewer{{ID: "v1", Name: "TV", LiveView: &c.viewer}}
 	case path == "liveviews" && r.Method == "GET":

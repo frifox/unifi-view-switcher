@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, authHeaders, clearToken, setToken, whenRejected } from './api.js';
 import { AppContext } from './context.js';
+import { pruneViews } from './model.js';
 import ParkedDialog from './dialogs/ParkedDialog.jsx';
 import RuleDialog from './dialogs/RuleDialog.jsx';
 import ViewDialog from './dialogs/ViewDialog.jsx';
@@ -98,6 +99,7 @@ function Main({ onSignOut }) {
   const save = useCallback(async (change, base) => {
     const next = structuredClone(base || data.doc);
     change(next.config);
+    pruneViews(next.config);
     try { await api('/api/config', 'PUT', next); } finally { await reload(); }
   }, [data, reload]);
 

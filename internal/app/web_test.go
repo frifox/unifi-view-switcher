@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/frifox/unifi-view-switcher/internal/protect"
 )
 
 func startUI(t *testing.T) (*console, *Manager, string, func(method, path, body string, header ...string) (int, string)) {
@@ -77,6 +79,19 @@ func TestBrowsingDoesNotQueryTheConsole(t *testing.T) {
 	}
 	if c, v := count("cameras"), count("viewers"); c != cameras || v != viewers {
 		t.Fatalf("console queried again: cameras %d->%d, viewers %d->%d", cameras, c, viewers, v)
+	}
+}
+
+func TestListsEveryLiveView(t *testing.T) {
+	con, _, _, call := startUI(t)
+	call("POST", "/api/login", `{"password":"test-password"}`)
+	con.mu.Lock()
+	con.views = append(con.views, protect.LiveView{ID: "old", Name: "Legacy", Owner: "u1",
+		Slots: []protect.Slot{{Cameras: []string{"c1", "c2"}}, {Cameras: []string{"c1"}}}})
+	con.mu.Unlock()
+	code, out := call("GET", "/api/liveviews", "")
+	if code != 200 || !strings.Contains(out, `"name":"Legacy","owner":"someone","ownerId":"u1","cameras":["c1","c2"]`) {
+		t.Fatal(code, out)
 	}
 }
 

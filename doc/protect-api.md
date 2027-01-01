@@ -5,6 +5,47 @@ Paths are the full URI path after `https://{console}`. The spec and UniFi docs o
 
 `?` marks an optional field. Capitalised or camelCase type names are defined under [Types](#types).
 
+Request bodies were checked against the server code; see [Checked against the server code](#checked-against-the-server-code) for where the spec is wrong and what it leaves out.
+
+## Checked against the server code
+
+Not from the spec. The 83 route definitions in Protect 7.4.119's server code were compared with the console's spec file, by reading both. **No request was sent to test any of this**, and response bodies were not checked beyond the spec being identical to the console's own copy.
+
+### Where the spec is wrong
+
+| Request | Spec says | Code accepts |
+|---|---|---|
+| `POST /liveviews`, `PATCH /liveviews/{id}` | The whole `liveview` object, all eight fields required | Exactly `name`, `layout`, `isGlobal`, `slots`, **all four required**, also for `PATCH` |
+| `PATCH /sensors/{id}`: `lightSettings`, `humiditySettings`, `temperatureSettings` | `isEnabled`, `margin`, `lowThreshold`, `highThreshold` | No `margin`; sending it is rejected |
+| `PATCH /cameras/{id}`: `micVolume` | 0 to 100 | 1 to 100 |
+
+The request blocks below for live views and sensors show what the code accepts. Request bodies reject unknown fields, except the arm profile (`/arm-profiles`) ones, which declare no such restriction.
+
+### Rules the types do not show
+
+- **Live views:** `layout` is 1 to 26. Extra slots are dropped, and missing ones are filled with empty slots (`time`, 10 seconds).
+- **Cameras, `PATCH`:** each setting is refused (400) if the camera lacks the feature: `hdrType` needs HDR, `videoMode` must be one the camera lists, `micVolume` needs a microphone that is enabled, `ledSettings` needs a status LED, `lcdMessage` needs an LCD screen. `smartDetectSettings` is checked separately.
+- **Sensors, `PATCH`:** for thresholds, low must not exceed high, and high minus low must be more than three times the sensor's `margin`. The current value is used for whichever threshold is not sent. Every ID in `armProfileIds` must exist, and `scheduleMode: "when_armed"` needs at least one arm profile. `scheduleMode: "always"` clears `armProfileIds`. Some sensors refuse all changes but the name (409).
+- **External arm profiles, `PATCH`:** at least one field is required. Changing `schedule` or a PIN has an extra permission check.
+- **Arm profile enable:** returns 400 until a current profile is set with `PATCH /arm-profiles/settings`.
+
+### Permissions
+
+The key's user needs this access. "Read" and "write" are on the object or kind of object named.
+
+| Routes | Needs |
+|---|---|
+| Get one: camera, viewer, live view, light, sensor, chime, siren, speaker, fob, relay, bridge, link station, alarm hub | Read |
+| `PATCH` on those, and siren, speaker and relay actions, alarm hub output trigger | Write |
+| Camera RTSPS stream create and delete, talkback session, disable mic, PTZ, POS transaction | Write on the camera (get RTSPS stream: read) |
+| Camera snapshot | Read on the camera, plus live media access to it |
+| Create live view | Create on live views |
+| NVR, application info, WebSocket subscriptions, list files | Read on the NVR |
+| Upload file, alarm manager webhook | Write on the NVR |
+| Arm profiles, local and external | Alarm permissions (read, write or arm and disarm, by route) |
+
+The list routes for devices and views, and the user routes, have no permission check in the route itself; the live view list, at least, is filtered to what the user may read.
+
 ## Endpoints
 
 | Method | Path | Purpose |
@@ -148,6 +189,16 @@ viewer[]
 
 ## Live view management
 
+Not from the spec: these notes come from reading Protect 7.4.119's server code on a console. Nothing here was tried by changing the console, unless README.md marks it **Tested**.
+
+- **Routes.** The integration API registers only list, get, create and patch for live views. `DELETE /liveviews/{id}` exists only in the private API the web UI uses (`/proxy/protect/api`).
+- **Each API key is its own hidden user**, with permissions taken from the key. It is not the account that created the key.
+- **Create** makes that user the view's owner. Unless the view is the default one, it also grants them rights to that single view (`liveview:*:{id}`).
+- **Patch** requires write permission on the view, and records the key's user as its owner. `isGlobal: true` only lets others read.
+- **Create body** accepts `name`, `layout`, `isGlobal` and `slots`, and rejects other fields.
+- **A new API key is a new user**, so it cannot change views made with the old one, unless its permissions cover all live views.
+- **Deleted keys.** When Protect finds that a key no longer exists, it removes the key's user, and removing a user hands their live views to the console owner. When that cleanup runs was not established.
+
 ### GET /proxy/protect/integration/v1/liveviews/{id}
 
 Parameters:
@@ -164,10 +215,15 @@ liveview
 Parameters:
 - `id` (path, required): `string`
 
-Request body (application/json):
+Request body (application/json), from the server code (the spec shows the whole `liveview`):
 
 ```ts
-liveview
+{
+  name: string
+  layout: number (min=1, max=26)
+  isGlobal: boolean
+  slots: { cameras: string[], cycleMode: "motion" | "time", cycleInterval: number }[]
+}
 ```
 
 Response 200 (application/json):
@@ -186,10 +242,15 @@ liveview[]
 
 ### POST /proxy/protect/integration/v1/liveviews
 
-Request body (application/json):
+Request body (application/json), from the server code (the spec shows the whole `liveview`):
 
 ```ts
-liveview
+{
+  name: string
+  layout: number (min=1, max=26)
+  isGlobal: boolean
+  slots: { cameras: string[], cycleMode: "motion" | "time", cycleInterval: number }[]
+}
 ```
 
 Response 200 (application/json):
@@ -624,14 +685,14 @@ sensor
 Parameters:
 - `id` (path, required): `string`
 
-Request body (application/json):
+Request body (application/json); the threshold blocks are from the server code (the spec also lists `margin`):
 
 ```ts
 {
   name?: string
-  lightSettings?: lightSettings
-  humiditySettings?: humiditySettings
-  temperatureSettings?: temperatureSettings
+  lightSettings?: { isEnabled?: boolean, lowThreshold?: number (min=1, max=503192) | null, highThreshold?: number | null }
+  humiditySettings?: { isEnabled?: boolean, lowThreshold?: number (min=1, max=99) | null, highThreshold?: number | null }
+  temperatureSettings?: { isEnabled?: boolean, lowThreshold?: number (min=-39, max=124) | null, highThreshold?: number | null }
   motionSettings?: motionSettings
   glassBreakSettings?: glassBreakSettings
   scheduleMode?: "always" | "when_armed"

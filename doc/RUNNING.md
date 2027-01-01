@@ -64,3 +64,4 @@ The installer limits the system journal to 30 days or 1 GB (`/etc/systemd/journa
 
 `dry_run = true` logs what would be shown and changes nothing. To switch the real screen, set `switch.viewer`, choose `switch.method`, then set `dry_run = false`.
 The viewer is pointed at a live view owned by the app (`view_name`), so existing views are not edited.
+To see the views the app created in the Protect console UI, tick the **"Show Shared Multi-Views"** checkbox.

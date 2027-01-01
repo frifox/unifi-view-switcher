@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useApp } from '../context.js';
-import { cameraName, findTarget, removeView, rulesOf, targetsOf, viewUsers } from '../model.js';
+import { cameraName, findTarget, isAppView, removeView, rulesOf, sortByAccess, targetsOf, viewUsers } from '../model.js';
 import { IconButton, Thumb } from '../ui.jsx';
 
 const CardHeader = ({ title, label, onClick }) => (
@@ -138,9 +138,25 @@ function RulesTable() {
   );
 }
 
+// Every live view on the console, whoever made it. Read when the page opens and
+// again after a change here; the server caches it.
+function useLiveViews() {
+  const { doc, setMessage } = useApp();
+  const [views, setViews] = useState([]);
+  useEffect(() => {
+    let live = true;
+    api('/api/liveviews').then((list) => { if (live) setViews(list); }, (e) => { if (live) setMessage(`Cannot list views: ${e.message}`); });
+    return () => { live = false; };
+  }, [doc.revision, setMessage]);
+  return views;
+}
+
+const ViewCameras = ({ cameras }) => <div className="views-cameras">{cameras.map((c) => <Thumb key={c} camera={c} />)}</div>;
+
 function Views() {
   const { config, cameras, save, run, openDialog } = useApp();
   const test = useTest();
+  const liveViews = useLiveViews();
   const remove = (t) => run(async () => {
     const users = viewUsers(config, t.name);
     const warning = users.length ? `\n\nThis changes ${users.join(', ')} to show only ${cameraName(cameras, t.cameras[0])}.` : '';
@@ -150,16 +166,38 @@ function Views() {
   return (
     <section>
       <CardHeader title="Views" label="New view" onClick={() => openDialog('view', {})} />
-      {targetsOf(config).map((t, i) => (
-        <div key={t.name} className="item">
-          <div className="grow"><div>{t.name}</div><div className="muted">{t.cameras.join(' + ')}</div></div>
-          <div className="group" role="group">
-            <IconButton icon="test" label="Show" onClick={() => test(t.name)} />
-            <IconButton icon="edit" label="Edit" onClick={() => openDialog('view', { index: i })} />
-            <IconButton icon="delete" label="Delete" onClick={() => remove(t)} />
-          </div>
-        </div>
-      ))}
+      <div className="scroll">
+        <table className="rules">
+          <thead><tr><th>Name</th><th>Cameras</th><th>Source</th><th /></tr></thead>
+          <tbody>
+            {targetsOf(config).map((t, i) => t.cameras.length > 1 && (
+              <tr key={`app ${t.name}`}>
+                <td>{t.name}</td>
+                <td><ViewCameras cameras={t.cameras} /></td>
+                <td>This app</td>
+                <td>
+                  <div className="group" role="group">
+                    <IconButton icon="test" label="Show" onClick={() => test(t.name)} />
+                    <IconButton icon="edit" label="Edit" onClick={() => openDialog('view', { index: i })} />
+                    <IconButton icon="delete" label="Delete" onClick={() => remove(t)} />
+                  </div>
+                </td>
+              </tr>
+            ))}
+            {sortByAccess(config, liveViews).map((v) => (
+              <tr key={v.id} className={v.foreign ? 'foreign' : ''} title={v.foreign ? 'Belongs to another user: the app cannot change it' : undefined}>
+                <td>{v.name}{v.viewers.length > 0 && <div className="good">on {v.viewers.join(', ')}</div>}</td>
+                <td><ViewCameras cameras={v.cameras} /></td>
+                <td>
+                  Protect{v.owner && <div className="muted">owner: {v.owner}</div>}
+                  {isAppView(config, v.name) && <div className="good">switched by this app</div>}
+                </td>
+                <td />
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }

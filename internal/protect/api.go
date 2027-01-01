@@ -30,6 +30,17 @@ type LiveView struct {
 	IsGlobal bool   `json:"isGlobal"`
 	Layout   int    `json:"layout"`
 	Slots    []Slot `json:"slots"`
+	Owner    string `json:"owner"` // a user ID
+}
+
+// User is a Protect user. Only what the UI shows is read.
+type User struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+func (c *Client) Users(ctx context.Context) (out []User, err error) {
+	return out, c.do(ctx, "GET", "users", nil, &out)
 }
 
 // LiveViewBody is what the console accepts for create and update. The spec

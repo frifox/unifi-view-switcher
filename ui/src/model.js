@@ -48,3 +48,25 @@ export function removeView(draft, cameras, name) {
   for (const r of rulesOf(draft)) if (r.target === name) r.target = next;
   if (draft.switch.park === name) draft.switch.park = next;
 }
+
+// A one-camera entry only records where a rule or the parked setting points. It
+// is not shown as a view, and goes once nothing points at it.
+export function pruneViews(draft) {
+  const used = (name) => draft.switch.park === name || rulesOf(draft).some((r) => r.target === name);
+  draft.target = targetsOf(draft).filter((t) => t.cameras.length > 1 || used(t.name));
+}
+
+// Whether the app writes to this live view of the console.
+export function isAppView(config, name) {
+  const { method, view_name: own } = config.switch;
+  return method === 'slots' ? name === own : name.startsWith(`${own}: `);
+}
+
+// Puts the console's views that the app cannot change last, and marks them.
+// The app's own view shows which user it writes as; the console has no reliable
+// way to ask. Until such a view exists, nothing is marked.
+export function sortByAccess(config, views) {
+  const own = new Set(views.filter((v) => isAppView(config, v.name)).map((v) => v.ownerId));
+  const marked = views.map((v) => ({ ...v, foreign: own.size > 0 && !own.has(v.ownerId) }));
+  return marked.sort((a, b) => a.foreign - b.foreign);
+}

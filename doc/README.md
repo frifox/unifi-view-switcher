@@ -21,7 +21,11 @@ The app can read other views, but not change them. Tested on 7.4.119: `PATCH /pr
 403 {"error":"Unauthorized request","name":"UNAUTHORIZED","requiredAccess":"write","modelKey":"liveview"}
 ```
 
-So let the app create its own views (`view_name` in the config), and do not point it at a view made by hand in Protect under another account. The API reports a view's `owner` as a user, so this was observed per owning user; a second key belonging to the same user was not tried.
+So let the app create its own views (`view_name` in the config), and do not point it at a view made by hand in Protect under another account. Protect's code shows why: each API key acts as its own user, so even a second key created by the same account is a different owner. See [Live view management](protect-api.md#live-view-management).
+
+**To see the views the app created in the console UI, you must tick the "Show Shared Multi-Views" checkbox.**
+
+`GET /proxy/users/api/v2/user/self` (private) answers an API key with the account that created it, but views created with the key were owned by a different user, and that account's own views could not be changed. To learn which user the key writes as, look at the `owner` of a view it created.
 
 ## Request format
 
@@ -163,6 +167,19 @@ These belong to the UniFi web apps, can change in any update, and should be a la
 
 The private Protect API did not accept the key. It is generally used with a username/password session, which was not tried here.
 
+## Deleting live views
+
+The integration API has no delete: `DELETE /proxy/protect/integration/v1/liveviews/{id}` returns 404 `endpoint not found`.
+
+The Protect web app deletes with `DELETE /proxy/protect/api/liveviews/{id}` (read from its JavaScript; **not executed**). That is the private API: it returns 401 to an API key, so it needs a signed-in user session. Delete views in the Protect UI.
+
+## Public developer site
+
+Ubiquiti publishes this API at `https://developer.ui.com/protect/v7.4.120/llms.txt`, with an [OpenAPI spec](https://developer.ui.com/protect/v7.4.120/openapi.json) and a Postman collection. Its 7.4.120 spec has the same operations and types as our 7.4.119 copy (compared without descriptions and examples).
+
+- **Creating a live view needs four fields.** Ubiquiti's [Ansible example](https://developer.ui.com/protect/v7.4.120/quick_start.ansible) posts only `name`, `layout`, `isGlobal` and `slots`, as this app does, although the spec marks eight as required. Protect's code confirms it: those four, all required. Other spec errors are listed in [protect-api.md](protect-api.md#checked-against-the-server-code).
+- **Cloud Connector (Untested).** The spec also lists `https://api.ui.com/v1/connector/consoles/{consoleId}/proxy/protect/integration` for reaching a console through Ubiquiti's cloud. It may need a different kind of API key. This app talks to the console directly, which needs no internet.
+
 ## Relevant to the viewport rewrite
 
 - **Two ways to change what a screen shows:**
@@ -177,4 +194,5 @@ The private Protect API did not accept the key. It is generally used with a user
 
 - Browser: `https://unifi.ui.com/consoles/{consoleId}/unifi-api/protect` (or `/network`).
 - Network spec: `GET https://{console}/proxy/network/api-docs/integration.json` works with the API key.
-- Protect spec: `GET https://{console}/proxy/protect/api-docs/integration.json` returns 401 with the key. It was read through the signed-in browser page.
+- Protect spec: `GET https://{console}/proxy/protect/api-docs/integration.json` returns 401 with the key. It was read through the signed-in browser page. With SSH access it is also the file `/usr/share/unifi-protect/app/fixtures/integration/openapi.json`.
+- Server behavior: Protect's server is minified JavaScript in `/usr/share/unifi-protect/app/service.js`, which can be searched as text. Do not copy Ubiquiti's code into this repo.

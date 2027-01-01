@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useApp } from '../context.js';
-import { choiceFor, findCamera, resolveView, rulesOf, targetsOf } from '../model.js';
+import { choiceFor, findCamera, findTarget, resolveView, rulesOf, targetsOf } from '../model.js';
 import { FormDialog } from '../ui.jsx';
 
 export default function RuleDialog({ index, seed = {}, base, onClose }) {
@@ -17,12 +17,18 @@ export default function RuleDialog({ index, seed = {}, base, onClose }) {
   const [urlToken, setUrlToken] = useState(!!r.url_token);
   const [view, setView] = useState(() => {
     if (r.target) return `t:${r.target}`;
-    if (known) return choiceFor(config, cameras, known);
-    return targetsOf(config)[0] ? `t:${targetsOf(config)[0].name}` : `c:${cameras[0]?.name}`;
+    const first = known || cameras[0];
+    return first ? choiceFor(config, cameras, first) : '';
   });
   const [hold, setHold] = useState(r.hold_seconds || '');
 
-  const singles = cameras.filter((c) => choiceFor(config, cameras, c).startsWith('c:'));
+  const multi = targetsOf(config).filter((t) => t.cameras.length > 1);
+  // The value of a camera's option: the entry this rule already uses, if it is
+  // one for that camera.
+  const singleValue = (c) => {
+    const own = findTarget(config, r.target);
+    return own?.cameras.length === 1 && findCamera(cameras, own.cameras[0])?.id === c.id ? `t:${own.name}` : choiceFor(config, cameras, c);
+  };
   const offered = [...new Set([...(findCamera(cameras, camera)?.types || []), 'motion', ...(r.types || []), ...types])];
   const toggle = (type, on) => setTypes((old) => {
     const next = new Set(old);
@@ -82,10 +88,10 @@ export default function RuleDialog({ index, seed = {}, base, onClose }) {
       <label>Show
         <select value={view} onChange={(e) => setView(e.target.value)}>
           <optgroup label="Views">
-            {targetsOf(config).map((t) => <option key={t.name} value={`t:${t.name}`}>{t.name} ({t.cameras.join(' + ')})</option>)}
+            {multi.map((t) => <option key={t.name} value={`t:${t.name}`}>{t.name} ({t.cameras.join(' + ')})</option>)}
           </optgroup>
           <optgroup label="Single camera">
-            {singles.map((c) => <option key={c.id} value={`c:${c.name}`}>{c.name}</option>)}
+            {cameras.map((c) => <option key={c.id} value={singleValue(c)}>{c.name}</option>)}
           </optgroup>
         </select>
       </label>
