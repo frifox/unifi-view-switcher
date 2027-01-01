@@ -11,6 +11,18 @@ The church console was not checked and may run other versions.
 
 Sections below are marked **Tested** (seen on the home console, read-only requests) or **Untested**.
 
+## Important: which live views can be modified
+
+**A view that this app modifies MUST be created by, and belong to, the same API key.**
+
+The app can read other views, but not change them. Tested on 7.4.119: `PATCH /proxy/protect/integration/v1/liveviews/{id}` on a shared (`isGlobal: true`) view owned by another user, with the body unchanged, returned:
+
+```
+403 {"error":"Unauthorized request","name":"UNAUTHORIZED","requiredAccess":"write","modelKey":"liveview"}
+```
+
+So let the app create its own views (`view_name` in the config), and do not point it at a view made by hand in Protect under another account. The API reports a view's `owner` as a user, so this was observed per owning user; a second key belonging to the same user was not tried.
+
 ## Request format
 
 ```bash
