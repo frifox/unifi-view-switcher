@@ -1,0 +1,57 @@
+# /etc/unifi-view-switcher/config.toml
+
+[unifi]
+host = "10.0.0.1"
+# SHA-256 of the console certificate. Empty means the certificate is not checked.
+tls_fingerprint = ""
+
+[server]
+listen = ":80"
+
+[switch]
+method = "viewer"         # "slots" or "viewer"; see doc/PLAN.md
+viewer = "Viewport"       # viewer name; required unless dry_run
+view_name = "Dynamic"     # name prefix of the live views owned by this app
+park = "driveway"
+hold_seconds = 7
+priority_window_seconds = 2
+dry_run = true            # log switches without changing anything
+
+[[target]]
+name = "driveway"
+cameras = ["Driveway"]
+
+[[target]]
+name = "entrance"
+cameras = ["Entrance"]
+
+[[rule]]
+name = "driveway-arrival"
+target = "driveway"
+camera = "Driveway"
+types = ["person", "vehicle"]
+
+[[rule]]
+name = "entrance-front"
+target = "entrance"
+camera = "Entrance"
+types = ["person"]
+
+[[target]]
+name = "gate"
+cameras = ["WiFi Cam"]   # faces the front of the driveway gate
+
+[[rule]]
+name = "gate-arrival"
+target = "gate"
+camera = "WiFi Cam"
+types = ["person", "vehicle"]
+
+# Rules are in priority order, highest first: it decides between triggers that
+# arrive within priority_window_seconds of each other.
+# GET or POST /event?trigger=gate-open  with  Authorization: Bearer <webhook_token>
+[[rule]]
+name = "gate-open"
+target = "driveway"
+webhook = "gate-open"
+url_token = false         # true also accepts ?token=<url_token> for this rule

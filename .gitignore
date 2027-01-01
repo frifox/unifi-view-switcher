@@ -1,0 +1,12 @@
+# IDE settings: run configurations can hold API keys.
+.idea/
+.claude/
+.DS_Store
+
+# your own settings for make
+local.mk
+
+# build output
+build/
+internal/app/web/
+ui/node_modules/
