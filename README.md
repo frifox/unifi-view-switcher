@@ -20,5 +20,3 @@ make deploy SERVER=root@your-server
 ```
 
 See [doc/RUNNING.md](doc/RUNNING.md) to set it up, [doc/PLAN.md](doc/PLAN.md) for the design, and [doc/README.md](doc/README.md) for notes on the UniFi API.
-
-The Go files in the repository root are the earlier, minimal version, kept for reference.

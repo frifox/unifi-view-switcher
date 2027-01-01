@@ -1,17 +1,3 @@
-deploy-home:
-	GOOS=linux GOARCH=amd64 go build -o events.exe
-	scp events.exe root@10.10.10.127:events.new
-	ssh root@10.10.10.127 "mv events events.old && mv events.new events"
-	ssh root@10.10.10.127 "systemctl restart events"
-
-deploy-church:
-	GOOS=linux GOARCH=arm64 go build -o viewport.exe
-	scp viewport.exe root@10.0.0.198:/persistent/viewport/view.new
-	ssh root@10.0.0.198 "cd /persistent/viewport; mv view view.old && mv view.new view"
-	ssh root@10.0.0.198 "systemctl restart viewport"
-	rm viewport.exe
-
-# ---- rewrite (cmd/unifi-view-switcher) ----
 # Put your own server in local.mk (not committed): SERVER = root@your-server
 -include local.mk
 SERVER ?= root@10.0.0.2

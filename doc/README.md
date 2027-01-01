@@ -38,23 +38,14 @@ curl -k -X GET 'https://10.0.0.1/proxy/protect/integration/v1/meta/info' -H 'X-A
 | Network | `https://{console}/proxy/network/integration` |
 
 - API keys are created in the application's Integrations section.
-- `-k` skips certificate verification (self-signed certificate). The rewrite should pin the certificate or make skipping it a setting.
+- `-k` skips certificate verification (self-signed certificate). A client should pin the certificate or make skipping it a setting.
 - Send `Content-Type: application/json` with request bodies.
 
 ## Protect URIs (Tested)
 
 The UniFi docs and OpenAPI spec list paths as `/v1/...`. The real URI is `/proxy/protect/integration/v1/...`.
 
-The legacy code already uses that form, and all its URIs match the spec:
-
-| Legacy file | Request | Tested |
-|---|---|---|
-| `client.AppVersion.go` | `GET /proxy/protect/integration/v1/meta/info` | 200 |
-| `client.Nvr.go` | `GET /proxy/protect/integration/v1/nvrs` | 200 |
-| `client.Cameras.go` | `GET /proxy/protect/integration/v1/cameras` | 200 |
-| `client.LiveViews.go` | `GET /proxy/protect/integration/v1/liveviews` | 200 |
-| `client.LiveViews.Create.go` | `POST /proxy/protect/integration/v1/liveviews` | write, not sent |
-| `client.SwitchViewToCamera.go` | `PATCH /proxy/protect/integration/v1/liveviews/{id}` | write, not sent (`GET` on this URI: 200) |
+Tested with `GET` and the API key, each returning 200: `/proxy/protect/integration/v1/meta/info`, `/nvrs`, `/cameras` and `/liveviews` (all under the same `/v1`).
 
 Other forms, tried with `GET` and the API key:
 
@@ -109,41 +100,9 @@ Filterable properties are listed per endpoint in [network-api.md](network-api.md
 
 Do not fail parsing on a missing "required" field or an unknown one.
 
-### Proven by the legacy code (it worked in use; not re-sent on 7.4.119)
+### Request bodies (Tested)
 
-**`PATCH /proxy/protect/integration/v1/liveviews/{id}`** accepts a body without four "required" fields.
-
-| Field | Spec | Legacy sends |
-|---|---|---|
-| `id` | required | omitted (URI only) |
-| `modelKey` | required | omitted |
-| `isDefault` | required | omitted |
-| `owner` | required | omitted |
-| `name` | required | from the existing view |
-| `isGlobal` | required | from the existing view |
-| `layout` | required | from the existing view |
-| `slots` | required | one slot: `cameras: [id]`, `cycleMode: "motion"`, `cycleInterval: 0` |
-
-**`POST /proxy/protect/integration/v1/liveviews`** takes the same four fields: `name: "Switched"`, `isGlobal: true`, `layout: 1`, one slot with `cycleInterval: 1`. It only runs when no `Switched` view exists, so normal use exercises it far less than `PATCH`.
-
-Both require status 200, which matches the spec.
-
-**Confirmed on 7.4.119 by the rewrite:** the four-field `PATCH` works, including `layout: 2` with two one-camera slots. The four-field `POST` also works (three views created), as does `PATCH /v1/viewers/{id}` with only `{"liveview": "<id>"}`.
-
-### Response fields the legacy code reads
-
-All exist in the spec and in live responses.
-
-| Endpoint | Fields used | Fields decoded but unused |
-|---|---|---|
-| `GET .../v1/meta/info` | `applicationVersion` | |
-| `GET .../v1/nvrs` (single object) | `name` | `id` |
-| `GET .../v1/cameras` | `id`, `name` | |
-| `GET .../v1/liveviews` | `id`, `name`, `isGlobal`, `layout` | `modelKey`, `isDefault`, `owner`, `slots` |
-
-### Documented but unused by the legacy code
-
-`GET`/`PATCH .../v1/viewers`, `GET .../v1/liveviews/{id}`, the WebSocket subscriptions and camera snapshots.
+`PATCH /proxy/protect/integration/v1/liveviews/{id}` and `POST /proxy/protect/integration/v1/liveviews` take four fields, `name`, `isGlobal`, `layout` and `slots`, although the spec marks eight as required. Both return 200. `PATCH` was tried with `layout: 2` and two one-camera slots. `PATCH /proxy/protect/integration/v1/viewers/{id}` works with only `{"liveview": "<id>"}`.
 
 ## WebSockets (Tested)
 
@@ -179,11 +138,11 @@ Ubiquiti publishes this API at `https://developer.ui.com/protect/v7.4.120/llms.t
 - **Creating a live view needs four fields.** Ubiquiti's [Ansible example](https://developer.ui.com/protect/v7.4.120/quick_start.ansible) posts only `name`, `layout`, `isGlobal` and `slots`, as this app does, although the spec marks eight as required. Protect's code confirms it: those four, all required. Other spec errors are listed in [protect-api.md](protect-api.md#checked-against-the-server-code).
 - **Cloud Connector (Untested).** The spec also lists `https://api.ui.com/v1/connector/consoles/{consoleId}/proxy/protect/integration` for reaching a console through Ubiquiti's cloud. It may need a different kind of API key. This app talks to the console directly, which needs no internet.
 
-## Relevant to the viewport rewrite
+## Relevant to view switching
 
 - **Two ways to change what a screen shows:**
-  1. Rewrite the slots of one live view (legacy): `PATCH /v1/liveviews/{id}`.
-  2. Keep prepared live views and repoint the screen: `PATCH /v1/viewers/{id}` with `{"liveview": "<id>"}` (**Tested** by the rewrite).
+  1. Rewrite the slots of one live view: `PATCH /v1/liveviews/{id}`.
+  2. Keep prepared live views and repoint the screen: `PATCH /v1/viewers/{id}` with `{"liveview": "<id>"}` (**Tested**).
   Option 2 handles several screens and multi-camera layouts without editing view contents.
 - `layout` ranges from 1 to 26. Each slot needs `cameras`, `cycleMode` (`motion` or `time`) and `cycleInterval` (seconds). The two views on the home console had as many slots as their `layout` value (1 and 8).
 - `GET /v1/cameras/{id}/snapshot` returns a JPEG (**Tested**), useful for camera pickers in the UI.

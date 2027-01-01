@@ -10,3 +10,6 @@ local.mk
 build/
 internal/app/web/
 ui/node_modules/
+
+# old code, kept locally only
+doc/legacy/

@@ -1,4 +1,4 @@
-# Viewport switcher: rewrite plan
+# Viewport switcher: design plan
 
 Drafted 2026-12-31. API details are in [README.md](README.md).
 
@@ -69,7 +69,7 @@ At the time of writing, each watched camera had only one smart zone per object t
 | Method | How | Notes |
 |---|---|---|
 | A. Repoint the viewer | One prepared live view per camera; `PATCH /v1/viewers/{id}` | Clean, supports several screens and layouts. Never tried |
-| B. Rewrite one view | `PATCH /v1/liveviews/{id}` slots (legacy) | Proven in use |
+| B. Rewrite one view | `PATCH /v1/liveviews/{id}` slots | Proven in use |
 
 Use whichever puts the picture on the monitor sooner.
 
@@ -135,6 +135,5 @@ UI pages:
 
 - Is the 2.4 s delay Protect's own, or specific to the public WebSocket? To be compared with an automation webhook later.
 - Entrance pair (decided): only `Entrance` triggers, and only it is shown. The rear camera has no rule.
-- Default N (decided): 7 s. The legacy code used 10 s.
+- Default N (decided): 7 s.
 - Should a detection that is still in progress keep the camera up past N? The plan says no.
-- Is the church site to move to the new app too?

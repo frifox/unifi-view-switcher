@@ -1,6 +1,6 @@
 # Running UniFi View Switcher
 
-Code: `cmd/unifi-view-switcher` and `internal/`. The legacy code in the repository root is unchanged.
+Code: `cmd/unifi-view-switcher` and `internal/`.
 
 `10.0.0.2` in these notes is an example address. Put your server in an uncommitted `local.mk` as `SERVER = root@your-server`.
 
